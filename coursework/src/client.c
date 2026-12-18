@@ -83,7 +83,6 @@ int main(int argc, char **argv) {
         return 1;
     }
     if (setup_signals() == -1) { perror("sigaction"); return 1; }
-    // Avoid reading several lines into the stdio buffer before poll().
     if (setvbuf(stdin, NULL, _IONBF, 0) != 0) {
         fprintf(stderr, "Cannot configure stdin\n");
         return 1;
