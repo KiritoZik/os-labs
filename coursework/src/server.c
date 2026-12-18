@@ -56,7 +56,6 @@ static void connect_client(const Request *request) {
         perror("open client FIFO");
         return;
     }
-    // Both ends are open. The FIFO no longer needs a name in the filesystem.
     remove_fifo(path);
 
     int index = -1;
@@ -165,7 +164,7 @@ int main(void) {
         remove_fifo(SERVER_FIFO);
         return 1;
     }
-    // Keep a write end open so the server can wait even with no clients.
+
     int keep_fd = open_writer(SERVER_FIFO);
     if (keep_fd == -1) {
         perror("open server write end");

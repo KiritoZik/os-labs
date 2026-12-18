@@ -59,7 +59,6 @@ int open_writer(const char *path) {
     return fd;
 }
 
-// A packet fits into PIPE_BUF and is written by a single write().
 int write_packet(int fd, const void *packet, size_t size) {
     while (!stopped) {
         ssize_t written = write(fd, packet, size);
