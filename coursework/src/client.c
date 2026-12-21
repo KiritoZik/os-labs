@@ -16,7 +16,8 @@ static void print_help(void) {
 
 // 1 - send request, 0 - local or invalid command.
 static int parse_command(char *line, Request *request) {
-    char *command = strtok(line, " \t");
+    char *rest = NULL;
+    char *command = strtok_r(line, " \t", &rest);
     if (command == NULL) return 0;
     if (strcmp(command, "/help") == 0) {
         print_help();
@@ -29,25 +30,37 @@ static int parse_command(char *line, Request *request) {
     else if (strcmp(command, "/search") == 0) request->type = SEARCH;
     else { fprintf(stderr, "Unknown command. Use /help\n"); return 0; }
 
-    char *receiver = strtok(NULL, " \t");
+    char *receiver = strtok_r(NULL, " \t", &rest);
     if (receiver == NULL || !valid_login(receiver)) {
         fprintf(stderr, "Invalid receiver\n");
         return 0;
     }
-    strcpy(request->receiver, receiver);
-    char *text = strtok(NULL, "");
-    if (text != NULL) text += strspn(text, " \t");
+    memcpy(request->receiver, receiver, strlen(receiver) + 1);
+    char *text = strtok_r(NULL, "", &rest);
+    if (text != NULL) {
+        text += strspn(text, " \t");
+    }
     if (request->type != HISTORY) {
-        if (text == NULL || text[0] == '\0' || strlen(text) >= TEXT_SIZE) {
+        size_t len = text == NULL ? 0 : strnlen(text, sizeof(request->text));
+        if (len == 0 || len >= sizeof(request->text)) {
             fprintf(stderr, "Text must contain 1-511 bytes\n");
             return 0;
         }
-        strcpy(request->text, text);
+        memcpy(request->text, text, len + 1);
     } else if (text != NULL && text[0] != '\0') {
         fprintf(stderr, "Usage: /history LOGIN\n");
         return 0;
     }
     return 1;
+}
+
+static int read_reply(int fd, Reply *reply) {
+    int status = read_packet(fd, reply, sizeof(*reply));
+    if (status == 1 && memchr(reply->text, '\0', sizeof(reply->text)) == NULL) {
+        errno = EPROTO;
+        return -1;
+    }
+    return status;
 }
 
 static void print_reply(const Reply *reply) {
@@ -69,7 +82,7 @@ static int connect_server(int server_fd, int fd, Request *request) {
     if (status == -1) { perror("poll connect"); return -1; }
     if (status == 0) { fprintf(stderr, "Connection timeout\n"); return -1; }
     Reply reply;
-    if (read_packet(fd, &reply, sizeof(reply)) != 1) {
+    if (read_reply(fd, &reply) != 1) {
         fprintf(stderr, "Cannot read server reply\n");
         return -1;
     }
@@ -88,10 +101,13 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    char path[PATH_SIZE];
+    if (client_path(path, getpid()) == -1) {
+        perror("client path");
+        return 1;
+    }
     int server_fd = open_writer(SERVER_FIFO);
     if (server_fd == -1) { perror("open server FIFO"); return 1; }
-    char path[PATH_SIZE];
-    client_path(path, getpid());
     if (mkfifo(path, 0600) == -1) {
         perror("mkfifo client");
         close_fd(server_fd);
@@ -107,7 +123,7 @@ int main(int argc, char **argv) {
 
     Request request = {0};
     request.pid = getpid();
-    strcpy(request.login, argv[1]);
+    memcpy(request.login, argv[1], strlen(argv[1]) + 1);
     printf("CLIENT PID=%ld, login=%s\n", (long)request.pid, request.login);
     if (connect_server(server_fd, fd, &request) == -1) {
         close_fd(fd);
@@ -132,7 +148,7 @@ int main(int argc, char **argv) {
         }
         if (fds[1].revents & POLLIN) {
             Reply reply;
-            int status = read_packet(fd, &reply, sizeof(reply));
+            int status = read_reply(fd, &reply);
             if (status == 1) print_reply(&reply);
             else if (status == -1 && errno != EAGAIN && errno != EINTR) {
                 perror("read reply");

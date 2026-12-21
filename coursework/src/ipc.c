@@ -36,8 +36,14 @@ int valid_login(const char *login) {
     return strspn(login, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == len;
 }
 
-void client_path(char *path, pid_t pid) {
-    snprintf(path, PATH_SIZE, "client_%ld.fifo", (long)pid);
+int client_path(char *path, pid_t pid) {
+    int len = snprintf(path, PATH_SIZE, "client_%ld.fifo", (long)pid);
+    if (len < 0) { return -1; }
+    if (len >= PATH_SIZE) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    return 0;
 }
 
 int open_writer(const char *path) {
