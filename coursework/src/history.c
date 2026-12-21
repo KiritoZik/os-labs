@@ -35,7 +35,12 @@ int save_message(const char *sender, const char *receiver, const char *text) {
 static int send_result(int fd, ReplyType type, const char *text) {
     Reply reply = {0};
     reply.type = type;
-    snprintf(reply.text, sizeof(reply.text), "%s", text);
+    int len = snprintf(reply.text, sizeof(reply.text), "%s", text);
+    if (len < 0) { return -1; }
+    if ((size_t)len >= sizeof(reply.text)) {
+        errno = EOVERFLOW;
+        return -1;
+    }
     return write_packet(fd, &reply, sizeof(reply));
 }
 
@@ -89,6 +94,9 @@ int show_history(int fd, const char *login, const char *receiver, const char *qu
     if (file_error) return send_result(fd, ERROR, "Cannot read history");
 
     char result[64];
-    snprintf(result, sizeof(result), "Found: %zu messages", found);
+    int len = snprintf(result, sizeof(result), "Found: %zu messages", found);
+    if (len < 0 || (size_t)len >= sizeof(result)) {
+        return send_result(fd, ERROR, "Cannot format search result");
+    }
     return send_result(fd, END, result);
 }

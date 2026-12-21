@@ -34,7 +34,11 @@ static void disconnect_client(int index) {
 static int send_reply(int fd, ReplyType type, const char *text) {
     Reply reply = {0};
     reply.type = type;
-    snprintf(reply.text, sizeof(reply.text), "%s", text);
+    int len = snprintf(reply.text, sizeof(reply.text), "%s", text);
+    if (len < 0 || (size_t)len >= sizeof(reply.text)) {
+        fprintf(stderr, "Cannot format reply\n");
+        return -1;
+    }
     if (write_packet(fd, &reply, sizeof(reply)) == -1) {
         if (!stopped) perror("write reply");
         return -1;
@@ -50,7 +54,10 @@ static void reply_to(int index, ReplyType type, const char *text) {
 
 static void connect_client(const Request *request) {
     char path[PATH_SIZE];
-    client_path(path, request->pid);
+    if (client_path(path, request->pid) == -1) {
+        perror("client path");
+        return;
+    }
     int fd = open_writer(path);
     if (fd == -1) {
         perror("open client FIFO");
@@ -69,7 +76,7 @@ static void connect_client(const Request *request) {
     } else if (send_reply(fd, OK, "Connected") == 0) {
         clients[index].fd = fd;
         clients[index].pid = request->pid;
-        strcpy(clients[index].login, request->login);
+        memcpy(clients[index].login, request->login, sizeof(clients[index].login));
         printf("[CONNECT] %s PID=%ld\n", request->login, (long)request->pid);
         return;
     }
@@ -92,7 +99,11 @@ static void send_message(int index, const Request *request) {
         return;
     }
     char text[REPLY_SIZE];
-    snprintf(text, sizeof(text), "%s: %s", clients[index].login, request->text);
+    int len = snprintf(text, sizeof(text), "%s: %s", clients[index].login, request->text);
+    if (len < 0 || (size_t)len >= sizeof(text)) {
+        reply_to(index, ERROR, "Saved, but delivery failed");
+        return;
+    }
     printf("[MESSAGE] %s -> %s\n", clients[index].login, request->receiver);
     if (send_reply(clients[target].fd, MESSAGE, text) == -1) {
         disconnect_client(target);
