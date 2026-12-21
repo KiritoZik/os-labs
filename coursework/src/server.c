@@ -185,7 +185,7 @@ int main(void) {
     }
 
     printf("SERVER PID=%ld\n", (long)getpid());
-    fflush(stdout);
+    if (fflush(stdout) == EOF) { perror("stdout"); }
     int failed = 0;
     while (!stopped) {
         struct pollfd fds[MAX_CLIENTS + 1];
@@ -221,7 +221,7 @@ int main(void) {
                 break;
             }
         }
-        fflush(stdout);
+        if (fflush(stdout) == EOF) { perror("stdout"); }
     }
 
     for (int i = 0; i < MAX_CLIENTS; i++) {

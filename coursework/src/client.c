@@ -68,7 +68,7 @@ static void print_reply(const Reply *reply) {
     else if (reply->type == ERROR) printf("[ERROR] %s\n", reply->text);
     else if (reply->type == OK) printf("[OK] %s\n", reply->text);
     else printf("%s\n", reply->text);
-    fflush(stdout);
+    if (fflush(stdout) == EOF) { perror("stdout"); }
 }
 
 static int connect_server(int server_fd, int fd, Request *request) {
@@ -132,7 +132,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     print_help();
-    fflush(stdout);
+    if (fflush(stdout) == EOF) { perror("stdout"); }
 
     char *line = NULL;
     size_t capacity = 0;
