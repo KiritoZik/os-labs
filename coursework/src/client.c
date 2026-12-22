@@ -64,11 +64,16 @@ static int read_reply(int fd, Reply *reply) {
 }
 
 static void print_reply(const Reply *reply) {
-    if (reply->type == MESSAGE) printf("[MESSAGE] %s\n", reply->text);
-    else if (reply->type == ERROR) printf("[ERROR] %s\n", reply->text);
-    else if (reply->type == OK) printf("[OK] %s\n", reply->text);
-    else printf("%s\n", reply->text);
-    if (fflush(stdout) == EOF) { perror("stdout"); }
+    const char *prefix = "";
+
+    if (reply->type == MESSAGE) prefix = "[MESSAGE] ";
+    else if (reply->type == ERROR) prefix = "[ERROR] ";
+    else if (reply->type == OK) prefix = "[OK] ";
+
+    if (printf("%s%s\n", prefix, reply->text) < 0 ||
+        fflush(stdout) == EOF) {
+        perror("stdout");
+    }
 }
 
 static int connect_server(int server_fd, int fd, Request *request) {
